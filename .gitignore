@@ -8,3 +8,5 @@ carmenta-extension.zip
 io.github.szymonwilczek.carmenta.json
 /repo
 *.zip
+/Development/
+/Releases/
