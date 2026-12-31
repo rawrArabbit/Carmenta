@@ -1,11 +1,13 @@
 use crate::config::AppConfig;
 use crate::window::CarmentaWindow;
+use clap::Parser;
 use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use gtk4::Application as GtkApplication;
 use libadwaita::Application;
 use std::cell::RefCell;
+use std::rc::Rc;
 
 // Global state to track insertion
 thread_local! {
@@ -77,37 +79,29 @@ pub fn request_quit(app: &GtkApplication) {
     });
 }
 
-fn capture_resident_size() {
-    WINDOW.with(|cell| {
-        if let Some(win) = cell.borrow().as_ref() {
-            win.capture_size();
-        }
-    });
-}
-
 pub struct CarmentaApp {
     app: Application,
 }
 
 impl CarmentaApp {
-    pub fn new(app_id: &str) -> Self {
+    pub fn new(app_id: &str, config: AppConfig) -> Self {
         let app = Application::builder()
             .application_id(app_id)
             .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)
             .build();
 
-        app.connect_activate(|app| {
-            capture_resident_size();
-            if let Ok(config) = AppConfig::try_parse_with_preferences(["carmenta"]) {
-                Self::on_activate(app, &config);
-            }
+        let config = Rc::new(RefCell::new(config));
+
+        app.connect_activate({
+            let config = config.clone();
+            move |app| Self::on_activate(app, &config.borrow())
         });
 
         app.connect_command_line(move |app, command_line| {
-            capture_resident_size();
             let args = command_line.arguments();
-            match AppConfig::try_parse_with_preferences(args) {
+            match AppConfig::try_parse_from(args) {
                 Ok(parsed) => {
+                    *config.borrow_mut() = parsed.clone();
                     Self::on_activate(app, &parsed);
                     0
                 }

@@ -22,7 +22,7 @@ pub fn insert_text(text: String, close_after: bool) {
     crate::dbus::DBusClient::insert_or_copy(&text, close_after);
 }
 
-/// Wire up "Enter = commit the first visible item" for a filtered
+/// Wire up "Enter = commit the first visible item and close" for a filtered
 /// grid: flush the debounce, take item 0, extract its text via `extract`, and
 /// insert it. Collapses the otherwise-identical handler in every grid.
 pub fn on_search_enter_commit<T, F>(
@@ -46,7 +46,7 @@ pub fn on_search_enter_commit<T, F>(
         flush_debounce(&debounce_source, &entry, &current_query, &filter);
         if let Some(obj) = selection_model.item(0) {
             if let Ok(item) = obj.downcast::<T>() {
-                insert_text(extract(&item), crate::close_on_select());
+                insert_text(extract(&item), true);
             }
         }
     });

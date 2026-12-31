@@ -2,18 +2,3 @@
 # Upstream edits to these paths require review even if they merge cleanly.
 .github/*
 downstream/*
-# Persistent preferences and GTK menu/window/selection integration
-src/config.rs
-src/preferences.rs
-src/window.rs
-src/app.rs
-src/main.rs
-src/dbus.rs
-data/io.github.szymonwilczek.carmenta.desktop
-# Live scale, responsive GIF layout and consistent selection
-src/ui/gif_grid.rs
-src/ui/kaomoji_grid.rs
-src/ui/emoji_grid.rs
-src/ui/symbols_grid.rs
-src/ui/search.rs
-src/ui/mod.rs

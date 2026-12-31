@@ -301,7 +301,7 @@ pub fn create_search_results_grid(
     super::on_search_enter(search_entry, &container, move || {
         if let Some(obj) = selection_model.item(0) {
             if let Ok(item) = obj.downcast::<SearchResultObject>() {
-                super::insert_text(item.display(), crate::close_on_select());
+                super::insert_text(item.display(), true);
             }
         }
     });
