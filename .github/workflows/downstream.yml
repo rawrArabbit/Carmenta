@@ -1,0 +1,168 @@
+name: Downstream synchronization and release
+on:
+  schedule:
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: Rebuild even if the source commit is already published
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: carmenta-release
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'rawrArabbit/Carmenta' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      needed: ${{ steps.plan.outputs.needed }}
+      base: ${{ steps.plan.outputs.base }}
+      candidate: ${{ steps.plan.outputs.candidate }}
+      upstream: ${{ steps.plan.outputs.upstream }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check automation safeguards
+        run: python3 -m unittest discover -s downstream/tests -v
+      - name: Prepare candidate
+        id: plan
+        env:
+          FORCE_BUILD: ${{ inputs.force_build || false }}
+        run: |
+          bash downstream/prepare.sh "$RUNNER_TEMP/candidate"
+          cat "$RUNNER_TEMP/candidate/plan" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.needed == 'true'
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/candidate
+          if-no-files-found: error
+          retention-days: 7
+  validate:
+    needs: prepare
+    if: needs.prepare.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    container: fedora:45
+    steps:
+      - name: Install isolated build requirements
+        run: dnf -y install git rust cargo gcc gtk4-devel libadwaita-devel gdk-pixbuf2-devel desktop-file-utils libappstream-glib rpm-build python3 tar gzip findutils pkgconf-pkg-config
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate
+          path: candidate-artifact
+      - name: Build and test exact candidate
+        env:
+          EXPECTED: ${{ needs.prepare.outputs.candidate }}
+        run: |
+          set -eu
+          git clone -b candidate "$PWD/candidate-artifact/candidate.bundle" candidate-src
+          cd candidate-src
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          bash downstream/package.sh "$GITHUB_WORKSPACE/packages"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-packages
+          path: packages
+          if-no-files-found: error
+          retention-days: 30
+  publish:
+    needs: [prepare, validate]
+    if: needs.validate.result == 'success'
+    runs-on: ubuntu-latest
+    container: fedora:45
+    permissions:
+      contents: write
+    steps:
+      - run: dnf -y install git copr-cli
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate
+          path: candidate-artifact
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-packages
+          path: packages
+      - name: Promote verified source
+        env:
+          BASE: ${{ needs.prepare.outputs.base }}
+          CANDIDATE: ${{ needs.prepare.outputs.candidate }}
+          UPSTREAM: ${{ needs.prepare.outputs.upstream }}
+        run: |
+          set -eu
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$BASE"
+          git fetch "$PWD/candidate-artifact/candidate.bundle" refs/heads/candidate:refs/heads/verified-candidate
+          test "$(git rev-parse verified-candidate)" = "$CANDIDATE"
+          git merge-base --is-ancestor "$UPSTREAM" "$CANDIDATE"
+          git push --atomic origin "$CANDIDATE:refs/heads/main" "$UPSTREAM:refs/heads/upstream"
+      - name: Publish verified source RPM through COPR
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+          CANDIDATE: ${{ needs.prepare.outputs.candidate }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$COPR_CONFIG"
+          config=$(mktemp)
+          trap 'rm -f -- "$config"' EXIT
+          chmod 600 "$config"
+          printf '%s\n' "$COPR_CONFIG" > "$config"
+          (cd packages; sha256sum -c SHA256SUMS)
+          shopt -s nullglob
+          srpms=(packages/carmenta-*.src.rpm)
+          [[ "${#srpms[@]}" == 1 ]]
+          python3 - "$config" "${srpms[0]}" <<'PYTHON'
+          import sys
+          from copr.v3 import Client, wait
+          client = Client.create_from_config_file(sys.argv[1])
+          build = client.build_proxy.create_from_file(
+              "frostbeard", "carmenta", sys.argv[2],
+              buildopts={"chroots": ["fedora-45-x86_64"]},
+          )
+          print(f"COPR build ID: {build.id}", flush=True)
+          finished = wait(build, interval=30, timeout=7200)
+          if len(finished) != 1 or finished[0].state != "succeeded":
+              raise SystemExit(f"COPR build did not succeed: {build.id}")
+          PYTHON
+          git push origin "$CANDIDATE:refs/heads/published"
+  notify:
+    needs: [prepare, validate, publish]
+    if: always() && (needs.prepare.result == 'failure' || needs.validate.result == 'failure' || needs.publish.result == 'failure' || needs.publish.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PUBLISHED: ${{ needs.publish.result }}
+      RUN_LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Create or update one tracking issue
+        shell: bash
+        run: |
+          set -euo pipefail
+          title='Downstream automation requires attention'
+          body="Synchronization, validation or publication did not complete. Review the failed step: $RUN_LINK"
+          number=$(gh issue list --state open --search "$title in:title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n1)
+          if [[ "$PUBLISHED" == success ]]; then
+            if [[ -n "$number" ]]; then
+              gh issue close "$number" --comment "Publication succeeded: $RUN_LINK"
+            fi
+          elif [[ -n "$number" ]]; then
+            echo "Existing tracking issue #$number; no duplicate issue."
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

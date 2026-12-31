@@ -1,0 +1,4 @@
+# Add paths or glob patterns for each approved custom feature.
+# Upstream edits to these paths require review even if they merge cleanly.
+.github/*
+downstream/*
