@@ -25,7 +25,7 @@ jobs:
       candidate: ${{ steps.plan.outputs.candidate }}
       upstream: ${{ steps.plan.outputs.upstream }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
           fetch-depth: 0
@@ -39,7 +39,7 @@ jobs:
         run: |
           bash downstream/prepare.sh "$RUNNER_TEMP/candidate"
           cat "$RUNNER_TEMP/candidate/plan" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: steps.plan.outputs.needed == 'true'
         with:
           name: candidate
@@ -54,7 +54,7 @@ jobs:
     steps:
       - name: Install isolated build requirements
         run: dnf -y install git rust cargo gcc gtk4-devel libadwaita-devel gdk-pixbuf2-devel desktop-file-utils libappstream-glib rpm-build python3 tar gzip findutils pkgconf-pkg-config
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: candidate
           path: candidate-artifact
@@ -67,7 +67,7 @@ jobs:
           cd candidate-src
           test "$(git rev-parse HEAD)" = "$EXPECTED"
           bash downstream/package.sh "$GITHUB_WORKSPACE/packages"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: verified-packages
           path: packages
@@ -82,15 +82,15 @@ jobs:
       contents: write
     steps:
       - run: dnf -y install git copr-cli
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: candidate
           path: candidate-artifact
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: verified-packages
           path: packages
@@ -101,6 +101,7 @@ jobs:
           UPSTREAM: ${{ needs.prepare.outputs.upstream }}
         run: |
           set -eu
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git fetch origin main
           test "$(git rev-parse origin/main)" = "$BASE"
           git fetch "$PWD/candidate-artifact/candidate.bundle" refs/heads/candidate:refs/heads/verified-candidate
