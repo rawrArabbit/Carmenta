@@ -7,6 +7,31 @@ use gtk4::{
 use std::cell::RefCell;
 use std::rc::Rc;
 
+thread_local! {
+    static GRIDS: RefCell<Vec<glib::WeakRef<GridView>>> = RefCell::new(Vec::new());
+}
+
+fn columns(scale: f64) -> (u32, u32) {
+    if scale <= 1.0 { (2, 3) }
+    else if scale <= 1.5 { (1, 2) }
+    else { (1, 1) }
+}
+
+pub fn apply_scale(scale: f64) {
+    let (min, max) = columns(scale);
+    GRIDS.with(|grids| grids.borrow_mut().retain(|weak| {
+        if let Some(grid) = weak.upgrade() {
+            grid.set_min_columns(1);
+            grid.set_max_columns(max);
+            grid.set_min_columns(min);
+            true
+        } else {
+            false
+        }
+    }));
+}
+
+
 pub fn create_kaomoji_grid(search_entry: &gtk4::SearchEntry) -> Box {
     let container = Box::new(Orientation::Horizontal, 0);
     container.set_css_classes(&["emoji-page"]); // Re-use styling
@@ -153,14 +178,7 @@ pub fn create_kaomoji_grid(search_entry: &gtk4::SearchEntry) -> Box {
     // As the scale grows each item needs more width or the glyphs get clipped
     // (the scrolled window has no horizontal scrollbar)
     // Drop to fewer columns at higher scales so each item stays wide enough
-    let scale = crate::scale();
-    let (min_cols, max_cols) = if scale <= 1.0 {
-        (2, 3)
-    } else if scale <= 1.5 {
-        (1, 2)
-    } else {
-        (1, 1)
-    };
+    let (min_cols, max_cols) = columns(crate::scale());
     let grid_view = GridView::builder()
         .model(&selection_model)
         .factory(&factory)
@@ -168,6 +186,12 @@ pub fn create_kaomoji_grid(search_entry: &gtk4::SearchEntry) -> Box {
         .min_columns(min_cols)
         .enable_rubberband(false)
         .build();
+
+    GRIDS.with(|grids| {
+        let mut grids = grids.borrow_mut();
+        grids.retain(|weak| weak.upgrade().is_some());
+        grids.push(grid_view.downgrade());
+    });
 
     let scrolled = ScrolledWindow::builder()
         .child(&grid_view)

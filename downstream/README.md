@@ -19,7 +19,12 @@ RPM releases append a monotonically increasing workflow run/attempt suffix to up
 
 ## Customization inventory
 
-No application modifications are enabled in this initial automation-only setup. The responsive GIF grid, persistent preferences, and last-selected tab are separate future changes after the baseline pipeline is verified.
+- Native menu controls for zoom (50–400%, one-percent increments), remembering window size and the last browsing tab, close after selection, and restoring defaults.
+- Persistent preferences in the user's XDG configuration directory, separate from emoji history. Defaults keep upstream zoom and window dimensions, enable remembering size/tab and close after selection. Explicit CLI arguments take precedence for that invocation; the unmodified application launcher uses saved preferences.
+- Responsive GIF grid: GTK adapts columns to available width and current thumbnail size; live zoom updates existing pictures without replacing the GIF model. Existing kaomoji column rules refresh when zoom changes.
+- Close-after-selection applies consistently to clicks and Enter. Temporary search results never become the remembered tab. The existing search, GIF provider, clipboard/extension integration and application identity remain in place.
+
+The Rust tests cover preference defaults, invalid values, serialization, tab fallback, CLI precedence and thumbnail sizing. Desktop smoke test: open the existing menu, set 149% or 150%, resize and switch to GIFs, dismiss and relaunch without arguments, then quit and relaunch; confirm zoom, window size and tab are restored. Test widening the GIF grid, mouse and Enter selection, and both positions of the close-after-selection toggle.
 
 ## First-time setup
 
