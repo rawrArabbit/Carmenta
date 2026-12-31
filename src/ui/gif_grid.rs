@@ -9,6 +9,27 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::SystemTime;
 
+thread_local! {
+    static THUMBNAILS: RefCell<Vec<glib::WeakRef<gtk4::Picture>>> = RefCell::new(Vec::new());
+}
+
+fn thumbnail_size(scale: f64) -> i32 {
+    (100.0 * scale).round() as i32
+}
+
+pub fn apply_scale(scale: f64) {
+    let size = thumbnail_size(scale);
+    THUMBNAILS.with(|items| items.borrow_mut().retain(|weak| {
+        if let Some(picture) = weak.upgrade() {
+            picture.set_size_request(size, size);
+            true
+        } else {
+            false
+        }
+    }));
+}
+
+
 // helper function: copy URL and insert via extension
 fn insert_gif_url(url: String, close_after: bool) {
     crate::app::mark_inserting();
@@ -76,11 +97,17 @@ pub fn create_gif_grid(search_entry: &gtk4::SearchEntry) -> Box {
         // GIFs are images, not text, so they cant ride the CSS font-size
         // scaling
         // Scale the requested thumbnail size directly instead
-        let gif_size = (100.0 * crate::scale()).round() as i32;
+        let gif_size = thumbnail_size(crate::scale());
         let picture = gtk4::Picture::builder()
             .width_request(gif_size)
             .height_request(gif_size)
+            .can_shrink(true)
             .build();
+        THUMBNAILS.with(|items| {
+            let mut items = items.borrow_mut();
+            items.retain(|weak| weak.upgrade().is_some());
+            items.push(picture.downgrade());
+        });
 
         button.set_child(Some(&picture));
         item.set_child(Some(&button));
@@ -200,21 +227,13 @@ pub fn create_gif_grid(search_entry: &gtk4::SearchEntry) -> Box {
         }
     });
 
-    // Larger thumbnails need fewer columns so the row still fits the window
-    // width (the scrolled window never shows a horizontal scrollbar)
-    let scale = crate::scale();
-    let (min_cols, max_cols) = if scale <= 1.0 {
-        (3, 4)
-    } else if scale <= 1.5 {
-        (2, 3)
-    } else {
-        (1, 2)
-    };
+    // GTK chooses the column count from actual available width and the
+    // scaled thumbnail minimum, rather than fixed 2–4 column limits.
     let grid_view = GridView::builder()
         .model(&selection_model)
         .factory(&factory)
-        .max_columns(max_cols)
-        .min_columns(min_cols)
+        .max_columns(30)
+        .min_columns(1)
         .build();
 
     let scrolled_window = ScrolledWindow::builder()
@@ -363,7 +382,7 @@ pub fn create_gif_grid(search_entry: &gtk4::SearchEntry) -> Box {
         }
     ));
 
-    // Enter in the search box = select the first loaded GIF and close.
+    // Enter in the search box = select the first loaded GIF.
     {
         let selection_model = selection_model.clone();
         let entry = search_entry.clone();
@@ -379,7 +398,7 @@ pub fn create_gif_grid(search_entry: &gtk4::SearchEntry) -> Box {
                 if let Ok(gif) = obj.downcast::<GifObject>() {
                     let url = gif.full_url();
                     if !url.is_empty() {
-                        insert_gif_url(url, true);
+                        insert_gif_url(url, crate::close_on_select());
                     }
                 }
             }
@@ -387,4 +406,17 @@ pub fn create_gif_grid(search_entry: &gtk4::SearchEntry) -> Box {
     }
 
     container
+}
+
+#[cfg(test)]
+mod tests {
+    use super::thumbnail_size;
+    #[test]
+    fn thumbnail_size_tracks_zoom_without_rounding_to_presets() {
+        assert_eq!(thumbnail_size(0.5), 50);
+        assert_eq!(thumbnail_size(1.0), 100);
+        assert_eq!(thumbnail_size(1.49), 149);
+        assert_eq!(thumbnail_size(1.50), 150);
+        assert_eq!(thumbnail_size(4.0), 400);
+    }
 }

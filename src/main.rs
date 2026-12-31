@@ -2,12 +2,12 @@ mod app;
 mod config;
 mod dbus;
 mod history;
+mod preferences;
 mod ui;
 mod window;
 
 #[allow(unused_imports)]
 use app::CarmentaApp;
-use clap::Parser;
 use config::AppConfig;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::OnceLock;
@@ -55,7 +55,8 @@ pub fn client() -> &'static reqwest::Client {
 }
 
 fn main() -> anyhow::Result<()> {
-    let config = AppConfig::parse();
+    let config = AppConfig::try_parse_with_preferences(std::env::args_os())
+        .unwrap_or_else(|error| error.exit());
 
     set_close_on_select(config.close_on_select);
     set_vim(config.vim);
@@ -64,7 +65,7 @@ fn main() -> anyhow::Result<()> {
     let rt = tokio::runtime::Runtime::new().expect("Failed to create Tokio runtime");
     RUNTIME.set(rt).expect("Failed to set global runtime");
 
-    let app = CarmentaApp::new(APP_ID, config);
+    let app = CarmentaApp::new(APP_ID);
     app.run();
 
     Ok(())
