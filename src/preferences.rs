@@ -6,6 +6,8 @@ use std::{cell::RefCell, fs, io, path::PathBuf};
 #[serde(default)]
 pub struct Preferences {
     pub scale: f64,
+    pub background_opacity: i32,
+    pub background_blur: bool,
     pub close_on_select: bool,
     pub remember_size: bool,
     pub remember_tab: bool,
@@ -18,6 +20,8 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             scale: 1.0,
+            background_opacity: 65,
+            background_blur: true,
             close_on_select: true,
             remember_size: true,
             remember_tab: true,
@@ -33,6 +37,7 @@ impl Preferences {
         if !self.scale.is_finite() || !(0.5..=4.0).contains(&self.scale) {
             self.scale = 1.0;
         }
+        self.background_opacity = self.background_opacity.clamp(0, 100);
         self.width = self.width.clamp(280, 1400);
         self.height = self.height.clamp(320, 1400);
         if !matches!(self.tab.as_str(), "emoji" | "kaomoji" | "symbols" | "gifs") {
@@ -117,6 +122,8 @@ mod tests {
         assert_eq!(p, Preferences::default());
         let p = Preferences::decode(br#"{"scale":1.49,"tab":"gifs"}"#);
         assert_eq!(p.scale, 1.49);
+        assert_eq!(p.background_opacity, 65);
+        assert!(p.background_blur);
         assert_eq!(p.browse_tab(true), "gifs");
         assert_eq!(p.browse_tab(false), "emoji");
     }
@@ -130,9 +137,17 @@ mod tests {
     }
 
     #[test]
+    fn appearance_opacity_is_bounded() {
+        assert_eq!(Preferences::decode(br#"{"background_opacity":150}"#).background_opacity, 100);
+        assert_eq!(Preferences::decode(br#"{"background_opacity":-10}"#).background_opacity, 0);
+    }
+
+    #[test]
     fn roundtrip_and_disabled_remember_tab() {
         let mut p = Preferences::default();
         p.scale = 1.75;
+        p.background_opacity = 40;
+        p.background_blur = false;
         p.close_on_select = false;
         p.width = 750;
         p.height = 550;

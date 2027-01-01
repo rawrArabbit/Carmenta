@@ -23,6 +23,68 @@ fn scale_css(scale: f64) -> String {
     )
 }
 
+/// GTK 4.23.3 added the compositor-backed Wayland blur protocol.
+fn native_blur_available() -> bool {
+    (gtk4::major_version(), gtk4::minor_version(), gtk4::micro_version()) >= (4, 23, 3)
+        && gtk4::gdk::Display::default()
+            .is_some_and(|display| display.type_().name() == "GdkWaylandDisplay")
+}
+
+/// Only change the window background. Keep glyphs, controls and images opaque.
+/// The compositor owns the actual blur strength.
+fn appearance_css(opacity: i32, blur: bool, native_blur: bool, css_variables: bool) -> String {
+    let opacity = opacity.clamp(0, 100);
+    if opacity == 100 {
+        return String::new();
+    }
+    let color = if css_variables {
+        format!("color-mix(in srgb, var(--window-bg-color) {opacity}%, transparent)")
+    } else {
+        format!("alpha(@window_bg_color, {})", f64::from(opacity) / 100.0)
+    };
+    let effect = if native_blur {
+        if blur { "backdrop-filter: blur(20px);" } else { "backdrop-filter: none;" }
+    } else {
+        ""
+    };
+    format!(r#"
+window.carmenta-window.background {{
+    background-color: {color};
+    background-image: none;
+    {effect}
+}}
+window.carmenta-window .emoji-page,
+window.carmenta-window .gif-page,
+window.carmenta-window gridview,
+window.carmenta-window viewstack,
+window.carmenta-window scrolledwindow,
+window.carmenta-window viewport,
+window.carmenta-window viewswitcherbar,
+window.carmenta-window viewswitcherbar actionbar,
+window.carmenta-window viewswitcherbar actionbar > revealer > box {{
+    background-color: transparent;
+    background-image: none;
+}}
+"#)
+}
+
+#[cfg(test)]
+mod appearance_tests {
+    use super::appearance_css;
+
+    #[test]
+    fn only_translucent_windows_request_blur() {
+        assert!(appearance_css(100, true, true, true).is_empty());
+        let css = appearance_css(65, true, true, true);
+        assert!(css.contains("var(--window-bg-color) 65%"));
+        assert!(css.contains("backdrop-filter: blur(20px)"));
+        assert!(!css.contains("opacity:"));
+        assert!(appearance_css(65, false, true, true).contains("backdrop-filter: none"));
+        assert!(!appearance_css(65, true, false, true).contains("backdrop-filter"));
+        assert!(appearance_css(65, false, false, false).contains("alpha(@window_bg_color, 0.65)"));
+    }
+}
+
 /// Install (once) and update the application-wide CSS provider that scales the
 /// text-based grid items.
 ///
@@ -31,7 +93,16 @@ fn scale_css(scale: f64) -> String {
 /// with a different `--scale` restyles live.
 fn apply_scale_css(scale: f64) {
     SCALE_CSS_PROVIDER.with(|provider| {
-        provider.load_from_data(&scale_css(scale));
+        let p = preferences::get();
+        let style = libadwaita::StyleManager::default();
+        let mut css = scale_css(scale);
+        // High-contrast appearance takes precedence over translucency.
+        if !style.property::<bool>("high-contrast") {
+            let css_variables = (gtk4::major_version(), gtk4::minor_version()) >= (4, 16);
+            css.push_str(&appearance_css(p.background_opacity, p.background_blur,
+                native_blur_available(), css_variables));
+        }
+        provider.load_from_data(&css);
         SCALE_CSS_INSTALLED.with(|installed| {
             if !installed.get() {
                 if let Some(display) = gtk4::gdk::Display::default() {
@@ -41,6 +112,9 @@ fn apply_scale_css(scale: f64) {
                         gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
                     );
                     installed.set(true);
+                    style.connect_notify_local(Some("high-contrast"), |_, _| {
+                        apply_scale_css(crate::scale());
+                    });
                 }
             }
         });
@@ -85,6 +159,8 @@ fn remember_window_size(window: &ApplicationWindow) {
 #[derive(Clone)]
 struct SettingsControls {
     zoom: gtk4::SpinButton,
+    opacity: gtk4::Scale,
+    blur: gtk4::CheckButton,
     close: gtk4::CheckButton,
     remember_size: gtk4::CheckButton,
     remember_tab: gtk4::CheckButton,
@@ -97,8 +173,20 @@ impl SettingsControls {
         zoom.set_snap_to_ticks(false);
         zoom.set_numeric(true);
         zoom.set_digits(0);
+        let opacity = gtk4::Scale::with_range(Orientation::Horizontal, 0.0, 100.0, 1.0);
+        opacity.set_digits(0);
+        opacity.set_draw_value(true);
+        opacity.set_value_pos(gtk4::PositionType::Right);
+        opacity.set_format_value_func(|_, value| format!("{:.0}%", value));
+        opacity.set_hexpand(true);
+        opacity.set_size_request(120, -1);
+        let blur = gtk4::CheckButton::with_label("Background blur");
+        blur.set_sensitive(native_blur_available());
+        blur.set_tooltip_text(Some("Uses the desktop's native blur when available"));
         Self {
             zoom,
+            opacity,
+            blur,
             close: gtk4::CheckButton::with_label("Close after selection"),
             remember_size: gtk4::CheckButton::with_label("Remember window size"),
             remember_tab: gtk4::CheckButton::with_label("Remember last selected tab"),
@@ -110,6 +198,8 @@ impl SettingsControls {
         self.syncing.set(true);
         let p = preferences::get();
         self.zoom.set_value(crate::scale() * 100.0);
+        self.opacity.set_value(f64::from(p.background_opacity));
+        self.blur.set_active(p.background_blur);
         self.close.set_active(crate::close_on_select());
         self.remember_size.set_active(p.remember_size);
         self.remember_tab.set_active(p.remember_tab);
@@ -123,6 +213,20 @@ impl SettingsControls {
                 let scale = spin.value() / 100.0;
                 preferences::update(|p| p.scale = scale);
                 apply_scale(scale);
+            }
+        });
+        let syncing = self.syncing.clone();
+        self.opacity.connect_value_changed(move |slider| {
+            if !syncing.get() {
+                preferences::update(|p| p.background_opacity = slider.value().round() as i32);
+                apply_scale_css(crate::scale());
+            }
+        });
+        let syncing = self.syncing.clone();
+        self.blur.connect_toggled(move |button| {
+            if !syncing.get() {
+                preferences::update(|p| p.background_blur = button.is_active());
+                apply_scale_css(crate::scale());
             }
         });
         let syncing = self.syncing.clone();
@@ -189,6 +293,13 @@ impl CarmentaWindow {
         zoom_row.append(&zoom_label);
         zoom_row.append(&settings.zoom);
         menu_content.append(&zoom_row);
+        let opacity_row = Box::new(Orientation::Horizontal, 12);
+        let opacity_label = gtk4::Label::new(Some("Background opacity"));
+        opacity_label.set_xalign(0.0);
+        opacity_row.append(&opacity_label);
+        opacity_row.append(&settings.opacity);
+        menu_content.append(&opacity_row);
+        menu_content.append(&settings.blur);
         menu_content.append(&settings.remember_size);
         menu_content.append(&settings.remember_tab);
         menu_content.append(&settings.close);
@@ -354,6 +465,8 @@ impl CarmentaWindow {
             .modal(false) // non-modal to interact with other apps
             .decorated(true)
             .build();
+
+        window.add_css_class("carmenta-window");
 
         settings.connect(&window, last_browse.clone());
         {
