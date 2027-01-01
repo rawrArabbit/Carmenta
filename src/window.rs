@@ -96,6 +96,16 @@ fn apply_scale_css(scale: f64) {
         let p = preferences::get();
         let style = libadwaita::StyleManager::default();
         let mut css = scale_css(scale);
+
+        // Scale only the bottom navigation, leaving 100% native styling intact.
+        if (scale - 1.0).abs() > f64::EPSILON {
+            let icon_size = (16.0 * scale).round();
+            let vertical_padding = (4.0 * scale).round();
+
+            css.push_str(&format!(
+                "\nwindow.carmenta-window viewswitcherbar {{ font-size: {scale}em; }}\nwindow.carmenta-window viewswitcherbar image {{ -gtk-icon-size: {icon_size}px; }}\nwindow.carmenta-window viewswitcherbar viewswitcher button {{ padding-top: {vertical_padding}px; padding-bottom: {vertical_padding}px; }}"
+            ));
+        }
         // High-contrast appearance takes precedence over translucency.
         if !style.property::<bool>("high-contrast") {
             let css_variables = (gtk4::major_version(), gtk4::minor_version()) >= (4, 16);
