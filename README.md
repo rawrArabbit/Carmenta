@@ -36,7 +36,7 @@ sudo dnf install carmenta
 
 Tested on Fedora 45 with KDE Plasma and Wayland.
 
-Based on [Carmenta by Szymon Wilczek](https://github.com/szymonwilczek/carmenta), with continued upstream synchronization.
+Based on [Carmenta by Szymon Wilczek](https://github.com/szymonwilczek/carmenta).
 
 ## 🚀 Performance
 
