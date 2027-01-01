@@ -98,8 +98,8 @@ fn apply_scale_css(scale: f64) {
         let mut css = scale_css(scale);
 
         // Scale only the bottom navigation, leaving 100% native styling intact.
+        let nav_scale = 1.0 + (scale - 1.0) * 0.5;
         if (scale - 1.0).abs() > f64::EPSILON {
-            let nav_scale = 1.0 + (scale - 1.0) * 0.5;
             let icon_size = (16.0 * nav_scale).round();
 
             css.push_str(&format!(
@@ -107,6 +107,11 @@ fn apply_scale_css(scale: f64) {
             ));
         }
 
+
+        // Category icons grow at the same restrained rate as the bottom tabs.
+        css.push_str(&format!(
+            "\nwindow.carmenta-window .category-sidebar button.category-btn {{ font-size: {nav_scale}em; min-width: 1.8em; min-height: 1.8em; padding: 3px; }}"
+        ));
         // Compact bottom navigation without changing icon or label scale.
         css.push_str(r#"
 window.carmenta-window viewswitcherbar viewswitcher button {
@@ -116,8 +121,8 @@ window.carmenta-window viewswitcherbar viewswitcher button {
 }
 
 window.carmenta-window viewswitcherbar viewswitcher button box.narrow {
-    padding-top: 2px;
-    padding-bottom: 2px;
+    padding-top: 3px;
+    padding-bottom: 1px;
     border-spacing: 2px;
 }
 

@@ -12,12 +12,12 @@ pub fn create_kaomoji_grid(search_entry: &gtk4::SearchEntry) -> Box {
     container.set_css_classes(&["emoji-page"]); // Re-use styling
 
     // 1. Sidebar (Categories)
-    let sidebar = Box::new(Orientation::Vertical, 6);
+    let sidebar = Box::new(Orientation::Vertical, 3);
     sidebar.add_css_class(super::vim::SIDEBAR_CLASS);
-    sidebar.set_margin_start(6);
-    sidebar.set_margin_end(6);
-    sidebar.set_margin_top(6);
-    sidebar.set_margin_bottom(6);
+    sidebar.set_margin_start(4);
+    sidebar.set_margin_end(4);
+    sidebar.set_margin_top(4);
+    sidebar.set_margin_bottom(4);
 
     // 2. Store
     let store = gio::ListStore::new::<KaomojiObject>();
