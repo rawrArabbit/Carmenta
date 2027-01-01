@@ -12,6 +12,32 @@
   <img src="./data/screenshots/main.png" alt="Preview" width="350">
 </p>
 
+## Downstream Enhancements
+
+A fork of Carmenta focused on additional customization and improved desktop integration, particularly on KDE Plasma, while preserving its simplicity and lightweight design.
+
+- Persistent preferences and adjustable zoom.
+- Remember window size and last selected tab.
+- Configurable close-after-selection behavior.
+- Responsive grid layouts.
+- Adjustable background transparency and native blur.
+- System-aware appearance.
+- Compact, scalable navigation.
+- Minimal window drag handle.
+
+### Fedora Installation
+
+Available through [COPR](https://copr.fedorainfracloud.org/coprs/frostbeard/carmenta/) for Fedora 45 (x86_64).
+
+```bash
+sudo dnf copr enable frostbeard/carmenta
+sudo dnf install carmenta
+```
+
+Tested on Fedora 45 with KDE Plasma and Wayland.
+
+Based on [Carmenta by Szymon Wilczek](https://github.com/szymonwilczek/carmenta), with continued upstream synchronization.
+
 ## 🚀 Performance
 
 | Metric                | Result                              |
@@ -39,12 +65,7 @@ _Measured on standard hardware._
 
 ### Fedora (Recommended)
 
-You can install Carmenta directly from the [COPR repository](https://copr.fedorainfracloud.org/coprs/szymon-wilczek/carmenta/):
-
-```bash
-sudo dnf copr enable szymon-wilczek/carmenta
-sudo dnf install carmenta
-```
+See [Fedora Installation](#fedora-installation) above for this fork.
 
 ### Manual Build
 
@@ -60,8 +81,8 @@ If the script fails to install dependencies, you will need:
 
 1.  Clone the repository:
     ```bash
-    git clone https://github.com/szymonwilczek/carmenta.git
-    cd carmenta
+    git clone https://github.com/rawrArabbit/Carmenta.git
+    cd Carmenta
     ```
 2.  Run the installation script:
     ```bash
