@@ -17,8 +17,6 @@ if git show-ref --verify --quiet refs/remotes/origin/upstream; then
 fi
 git switch -c candidate
 if ! git merge-base --is-ancestor "$incoming" "$base"; then
-    # A change to any downstream-customized path needs human review.
-    # Git's native conflict check is a second, independent safeguard.
     python3 - "$common" "$base" "$incoming" <<'PY'
 import fnmatch, pathlib, subprocess, sys
 common, base, incoming = sys.argv[1:]

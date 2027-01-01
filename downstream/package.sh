@@ -6,7 +6,6 @@ out=$(realpath "$out")
 top=$(mktemp -d)
 trap 'rm -rf -- "$top"' EXIT
 mkdir -p "$top"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
-# Package the exact tested commit, never a moving upstream tarball.
 git archive --prefix=carmenta-main/ HEAD | tar -x -C "$top"
 (
 cd "$top/carmenta-main"
@@ -36,7 +35,6 @@ rpmbuild -ba --define "_topdir $top" "$top/SPECS/carmenta.spec"
 mapfile -t srpms < <(find "$top/SRPMS" -maxdepth 1 -type f -name 'carmenta-*.src.rpm' -print)
 [[ "${#srpms[@]}" == 1 ]]
 cp -- "${srpms[0]}" "$out/"
-# Verify the RPM really contains the expected executable and desktop entry.
 mapfile -t rpms < <(find "$top/RPMS" -type f -name 'carmenta-[0-9]*.rpm' -print)
 [[ "${#rpms[@]}" == 1 ]]
 rpm -qpl "${rpms[0]}" | grep -Fx /usr/bin/carmenta

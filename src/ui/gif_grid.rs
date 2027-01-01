@@ -227,8 +227,6 @@ pub fn create_gif_grid(search_entry: &gtk4::SearchEntry) -> Box {
         }
     });
 
-    // GTK chooses the column count from actual available width and the
-    // scaled thumbnail minimum, rather than fixed 2–4 column limits.
     let grid_view = GridView::builder()
         .model(&selection_model)
         .factory(&factory)

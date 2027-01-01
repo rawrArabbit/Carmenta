@@ -149,7 +149,6 @@ pub fn create_kaomoji_grid(search_entry: &gtk4::SearchEntry) -> Box {
         button.set_tooltip_text(Some(&entry.name()));
     });
 
-    // Measure text at the current zoom.
     let grid_view = GridView::builder()
         .model(&selection_model)
         .factory(&factory)

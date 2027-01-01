@@ -1,4 +1,3 @@
-//! User preferences, independent of the per-launch command-line overrides.
 use serde::{Deserialize, Serialize};
 use std::{cell::RefCell, fs, io, path::PathBuf};
 

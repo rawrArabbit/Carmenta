@@ -23,15 +23,12 @@ fn scale_css(scale: f64) -> String {
     )
 }
 
-/// GTK 4.23.3 added the compositor-backed Wayland blur protocol.
 fn native_blur_available() -> bool {
     (gtk4::major_version(), gtk4::minor_version(), gtk4::micro_version()) >= (4, 23, 3)
         && gtk4::gdk::Display::default()
             .is_some_and(|display| display.type_().name() == "GdkWaylandDisplay")
 }
 
-/// Only change the window background. Keep glyphs, controls and images opaque.
-/// The compositor owns the actual blur strength.
 fn appearance_css(opacity: i32, blur: bool, native_blur: bool, css_variables: bool) -> String {
     let opacity = opacity.clamp(0, 100);
     if opacity == 100 {
@@ -97,7 +94,6 @@ fn apply_scale_css(scale: f64) {
         let style = libadwaita::StyleManager::default();
         let mut css = scale_css(scale);
 
-        // Scale only the bottom navigation, leaving 100% native styling intact.
         let nav_scale = 1.0 + (scale - 1.0) * 0.5;
         if (scale - 1.0).abs() > f64::EPSILON {
             let icon_size = (16.0 * nav_scale).round();
@@ -108,11 +104,9 @@ fn apply_scale_css(scale: f64) {
         }
 
 
-        // Category icons grow at the same restrained rate as the bottom tabs.
         css.push_str(&format!(
             "\nwindow.carmenta-window .category-sidebar button.category-btn {{ font-size: {nav_scale}em; min-width: 1.8em; min-height: 1.8em; padding: 3px; }}"
         ));
-        // Compact bottom navigation without changing icon or label scale.
         css.push_str(r#"
 window.carmenta-window viewswitcherbar viewswitcher button {
     min-height: 0;
@@ -131,7 +125,6 @@ window.carmenta-window viewswitcherbar actionbar > revealer > box {
     padding-bottom: 2px;
 }
 "#);
-        // High-contrast appearance takes precedence over translucency.
         if !style.property::<bool>("high-contrast") {
             let css_variables = (gtk4::major_version(), gtk4::minor_version()) >= (4, 16);
             css.push_str(&appearance_css(p.background_opacity, p.background_blur,
@@ -313,7 +306,6 @@ impl CarmentaWindow {
         crate::set_close_on_select(config.close_on_select);
         crate::set_vim(config.vim);
 
-        // Extend the existing menu in place with native GTK controls.
         let settings = SettingsControls::new();
         settings.sync();
         let popover = gtk4::Popover::new();
