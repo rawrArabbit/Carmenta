@@ -101,12 +101,31 @@ fn apply_scale_css(scale: f64) {
         if (scale - 1.0).abs() > f64::EPSILON {
             let nav_scale = 1.0 + (scale - 1.0) * 0.5;
             let icon_size = (16.0 * nav_scale).round();
-            let vertical_padding = (4.0 * nav_scale).round();
 
             css.push_str(&format!(
-                "\nwindow.carmenta-window viewswitcherbar {{ font-size: {nav_scale}em; }}\nwindow.carmenta-window viewswitcherbar image {{ -gtk-icon-size: {icon_size}px; }}\nwindow.carmenta-window viewswitcherbar viewswitcher button {{ padding-top: {vertical_padding}px; padding-bottom: {vertical_padding}px; }}"
+                "\nwindow.carmenta-window viewswitcherbar {{ font-size: {nav_scale}em; }}\nwindow.carmenta-window viewswitcherbar image {{ -gtk-icon-size: {icon_size}px; }}"
             ));
         }
+
+        // Compact bottom navigation without changing icon or label scale.
+        css.push_str(r#"
+window.carmenta-window viewswitcherbar viewswitcher button {
+    min-height: 0;
+    padding-top: 1px;
+    padding-bottom: 1px;
+}
+
+window.carmenta-window viewswitcherbar viewswitcher button box.narrow {
+    padding-top: 2px;
+    padding-bottom: 2px;
+    border-spacing: 2px;
+}
+
+window.carmenta-window viewswitcherbar actionbar > revealer > box {
+    padding-top: 2px;
+    padding-bottom: 2px;
+}
+"#);
         // High-contrast appearance takes precedence over translucency.
         if !style.property::<bool>("high-contrast") {
             let css_variables = (gtk4::major_version(), gtk4::minor_version()) >= (4, 16);
