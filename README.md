@@ -24,6 +24,7 @@ A fork of Carmenta focused on additional customization and improved desktop inte
 - System-aware appearance.
 - Compact, scalable navigation.
 - Minimal window drag handle.
+- Type-to-search and improved Escape key behavior.
 
 ### Fedora Installation
 
