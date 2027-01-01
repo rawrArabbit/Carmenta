@@ -19,7 +19,7 @@ thread_local! {
 
 fn scale_css(scale: f64) -> String {
     format!(
-        ".emoji-btn, .emoji-btn-small, .kaomoji-btn {{ font-size: {scale}em; }}\n.carmenta-drag-grip {{ background-color: currentColor; border-radius: 3px; }}"
+        ".emoji-btn, .emoji-btn-small, .kaomoji-btn {{ font-size: {scale}em; }}\n.emoji-page gridview, .gif-page gridview {{ border-spacing: 2px; }}\n.emoji-page gridview > child, .gif-page gridview > child {{ padding: 1px; }}\n.emoji-page gridview button.emoji-btn {{ min-width: 1.6em; min-height: 1.6em; padding: 3px; }}\n.emoji-page gridview button.kaomoji-btn {{ min-height: 1.6em; padding: 3px 6px; }}\n.gif-page gridview button.gif-btn {{ min-width: 0; min-height: 0; padding: 2px; }}\n.carmenta-drag-grip {{ background-color: currentColor; border-radius: 3px; }}"
     )
 }
 
@@ -65,7 +65,6 @@ fn apply_scale(scale: f64) {
     crate::set_scale(scale);
     apply_scale_css(scale);
     crate::ui::gif_grid::apply_scale(scale);
-    crate::ui::kaomoji_grid::apply_scale(scale);
 }
 
 fn remember_window_size(window: &ApplicationWindow) {

@@ -202,8 +202,10 @@ pub fn create_search_results_grid(
     let grid_view = GridView::builder()
         .model(&selection_model)
         .factory(&factory)
-        .max_columns(8)
-        .min_columns(3)
+        .max_columns(64)
+        .min_columns(1)
+        .hscroll_policy(gtk4::ScrollablePolicy::Minimum)
+        .vscroll_policy(gtk4::ScrollablePolicy::Minimum)
         .enable_rubberband(false)
         .build();
 

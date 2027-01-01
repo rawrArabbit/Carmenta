@@ -232,8 +232,10 @@ pub fn create_gif_grid(search_entry: &gtk4::SearchEntry) -> Box {
     let grid_view = GridView::builder()
         .model(&selection_model)
         .factory(&factory)
-        .max_columns(30)
+        .max_columns(64)
         .min_columns(1)
+        .hscroll_policy(gtk4::ScrollablePolicy::Minimum)
+        .vscroll_policy(gtk4::ScrollablePolicy::Minimum)
         .build();
 
     let scrolled_window = ScrolledWindow::builder()

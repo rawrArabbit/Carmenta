@@ -148,8 +148,10 @@ pub fn create_symbols_grid(search_entry: &gtk4::SearchEntry) -> Box {
     let grid_view = GridView::builder()
         .model(&selection_model)
         .factory(&factory)
-        .max_columns(10)
-        .min_columns(5)
+        .max_columns(64)
+        .min_columns(1)
+        .hscroll_policy(gtk4::ScrollablePolicy::Minimum)
+        .vscroll_policy(gtk4::ScrollablePolicy::Minimum)
         .enable_rubberband(false)
         .build();
 
