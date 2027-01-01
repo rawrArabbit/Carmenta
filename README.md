@@ -27,7 +27,7 @@ A fork of Carmenta focused on additional customization and improved desktop inte
 
 ### Fedora Installation
 
-Available through [COPR](https://copr.fedorainfracloud.org/coprs/frostbeard/carmenta/) for Fedora 45 (x86_64).
+Available through [COPR](https://copr.fedorainfracloud.org/coprs/frostbeard/carmenta/) for Fedora 45.
 
 ```bash
 sudo dnf copr enable frostbeard/carmenta
