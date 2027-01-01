@@ -19,7 +19,7 @@ thread_local! {
 
 fn scale_css(scale: f64) -> String {
     format!(
-        ".emoji-btn, .emoji-btn-small, .kaomoji-btn {{ font-size: {scale}em; }}"
+        ".emoji-btn, .emoji-btn-small, .kaomoji-btn {{ font-size: {scale}em; }}\n.carmenta-drag-grip {{ background-color: currentColor; border-radius: 3px; }}"
     )
 }
 
@@ -94,7 +94,8 @@ struct SettingsControls {
 
 impl SettingsControls {
     fn new() -> Self {
-        let zoom = gtk4::SpinButton::with_range(50.0, 400.0, 1.0);
+        let zoom = gtk4::SpinButton::with_range(50.0, 400.0, 10.0);
+        zoom.set_snap_to_ticks(false);
         zoom.set_numeric(true);
         zoom.set_digits(0);
         Self {
@@ -234,7 +235,7 @@ impl CarmentaWindow {
 
         // Top Bar Layout (Search + Menu)
         let top_bar = Box::new(Orientation::Horizontal, 6);
-        top_bar.set_margin_top(12);
+        top_bar.set_margin_top(4);
         top_bar.set_margin_bottom(12);
         top_bar.set_margin_start(12);
         top_bar.set_margin_end(12);
@@ -257,6 +258,25 @@ impl CarmentaWindow {
 
         // Main Layout
         let content = Box::new(Orientation::Vertical, 0);
+        let drag_handle = gtk4::WindowHandle::new();
+        drag_handle.set_size_request(-1, 16);
+        drag_handle.set_hexpand(true);
+        drag_handle.set_cursor_from_name(Some("grab"));
+
+        let grip_row = Box::new(Orientation::Vertical, 0);
+        grip_row.set_valign(gtk4::Align::Center);
+
+        let grip = Box::new(Orientation::Horizontal, 0);
+        grip.add_css_class("carmenta-drag-grip");
+        grip.set_size_request(40, 4);
+        grip.set_halign(gtk4::Align::Center);
+        grip.set_valign(gtk4::Align::Center);
+        grip.set_opacity(0.35);
+        grip.set_can_target(false);
+
+        grip_row.append(&grip);
+        drag_handle.set_child(Some(&grip_row));
+        content.append(&drag_handle);
         content.append(&top_bar);
 
         let stack = libadwaita::ViewStack::new();

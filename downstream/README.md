@@ -19,8 +19,9 @@ RPM releases append a monotonically increasing workflow run/attempt suffix to up
 
 ## Customization inventory
 
-- Native menu controls for zoom (50–400%, one-percent increments), remembering window size and the last browsing tab, close after selection, and restoring defaults.
+- Native menu controls for zoom (50–400%, 10-percentage-point steps with exact numeric entry), remembering window size and the last browsing tab, close after selection, and restoring defaults.
 - Persistent preferences in the user's XDG configuration directory, separate from emoji history. Defaults keep upstream zoom and window dimensions, enable remembering size/tab and close after selection. Explicit CLI arguments take precedence for that invocation; the unmodified application launcher uses saved preferences.
+- Compact native GTK window drag grip.
 - Responsive GIF grid: GTK adapts columns to available width and current thumbnail size; live zoom updates existing pictures without replacing the GIF model. Existing kaomoji column rules refresh when zoom changes.
 - Close-after-selection applies consistently to clicks and Enter. Temporary search results never become the remembered tab. The existing search, GIF provider, clipboard/extension integration and application identity remain in place.
 
